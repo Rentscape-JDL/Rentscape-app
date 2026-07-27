@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="theme-color" content="#364F6B">
+<title>Rentscape · Plaatsbeschrijving</title>
+<style>
+:root{
+  --navy:#364F6B; --navy-d:#2A3E55; --copper:#B98572; --copper-d:#9C6B58;
+  --copper-l:#F3E7E0; --paper:#F7F5F2; --card:#FFFFFF; --ink:#2B3440;
+  --mut:#6B7280; --line:#E3E0DB; --ok:#3E7C5B; --warn:#B05B4C;
+  --r:12px; --sh:0 1px 3px rgba(42,62,85,.10),0 4px 14px rgba(42,62,85,.06);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--paper);color:var(--ink);
+  font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+body{padding-bottom:90px}
+h1,h2,h3{margin:0;font-weight:600}
+button{font:inherit;border:0;cursor:pointer;background:none;color:inherit}
+input,textarea,select{font:inherit;color:var(--ink);border:1px solid var(--line);
+  border-radius:8px;padding:10px 12px;background:#fff;width:100%}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--copper);outline-offset:0;border-color:var(--copper)}
+textarea{resize:vertical;min-height:44px}
+.bar{position:sticky;top:0;z-index:40;background:var(--navy);color:#fff;
+  padding:calc(env(safe-area-inset-top,0px) + 10px) 16px 10px;display:flex;align-items:center;gap:12px;
+  box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.bar .wm{font-family:Georgia,'Times New Roman',serif;letter-spacing:.22em;font-size:17px;color:#fff}
+.bar .wm b{color:#E8BFA9;font-weight:400}
+.bar .sub{font-size:12px;color:#B9C6D6;letter-spacing:.04em}
+.bar .back{width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,.12);
+  display:flex;align-items:center;justify-content:center;font-size:20px;flex:0 0 auto}
+.bar .grow{flex:1;min-width:0}
+.bar .grow .ttl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+.saved{font-size:11px;color:#9FD4B4;letter-spacing:.05em}
+.wrap{max-width:860px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);
+  box-shadow:var(--sh);margin-bottom:14px;overflow:hidden}
+.card>.hd{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.card>.hd h2{font-size:16px;color:var(--navy);flex:1}
+.card>.bd{padding:14px 16px}
+.eyebrow{font-size:11px;letter-spacing:.14em;color:var(--copper-d);text-transform:uppercase;font-weight:600}
+.hint{font-size:13px;color:var(--mut)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:560px){.grid2{grid-template-columns:1fr}}
+.fld{margin-bottom:10px}
+.fld label{display:block;font-size:12.5px;color:var(--mut);margin-bottom:4px;font-weight:600}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:46px;padding:0 18px;border-radius:10px;font-weight:600;font-size:15px}
+.btn.p{background:var(--navy);color:#fff}
+.btn.p:active{background:var(--navy-d)}
+.btn.c{background:var(--copper);color:#fff}
+.btn.c:active{background:var(--copper-d)}
+.btn.g{background:#EEF1F4;color:var(--navy)}
+.btn.line{border:1.5px dashed var(--copper);color:var(--copper-d);background:var(--copper-l)}
+.btn.sm{min-height:38px;padding:0 12px;font-size:13.5px;border-radius:8px}
+.btn.icon{width:44px;min-height:44px;padding:0;border-radius:10px;font-size:19px}
+.btn.danger{color:var(--warn)}
+.rowbtns{display:flex;gap:10px;flex-wrap:wrap}
+.rowitem{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--line)}
+.rowitem:last-child{border-bottom:0}
+.rowitem .t{flex:1;min-width:0}
+.rowitem .t .nm{font-weight:600;color:var(--navy)}
+.rowitem .t .meta{font-size:12.5px;color:var(--mut)}
+.rowitem .chev{color:var(--copper);font-size:20px}
+.badge{background:var(--copper-l);color:var(--copper-d);border-radius:999px;
+  font-size:12px;font-weight:700;padding:3px 10px;white-space:nowrap}
+.badge.n{background:#E8EEF5;color:var(--navy)}
+.el{border:1px solid var(--line);border-radius:10px;margin-bottom:12px;background:#fff;overflow:hidden}
+.el>.ehd{display:flex;align-items:center;gap:10px;padding:11px 12px;background:#FBFAF8;border-bottom:1px solid var(--line)}
+.el>.ehd .tag{width:38px;height:38px;border-radius:9px;background:var(--navy);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex:0 0 auto;
+  font-family:Georgia,serif}
+.el>.ehd .tag.alt{background:var(--copper)}
+.el>.ehd .nm{font-weight:600;color:var(--navy);flex:1;font-size:15px}
+.el>.ehd .fnr{font-size:12px;color:var(--copper-d);font-weight:600;white-space:nowrap}
+.el>.ebd{padding:12px}
+.bullet{display:flex;gap:8px;align-items:flex-start;margin-bottom:8px}
+.bullet .dot{color:var(--copper);font-size:18px;line-height:1.4;flex:0 0 auto}
+.bullet textarea{flex:1;border-color:#EDEAE4;background:#FDFCFB;min-height:42px;padding:8px 10px}
+.bullet .del{color:var(--mut);width:36px;height:40px;flex:0 0 auto;font-size:17px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
+.chip{background:var(--copper-l);color:var(--copper-d);border:1px solid #E6CDBF;
+  border-radius:999px;padding:8px 13px;font-size:13.5px;font-weight:600}
+.chip:active{background:#EAD3C6}
+.shots{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.shot{position:relative;width:86px;height:114px;border-radius:8px;overflow:hidden;
+  border:1px solid var(--line);background:#EEE}
+.shot img{width:100%;height:100%;object-fit:cover;display:block}
+.shot .nr{position:absolute;left:0;top:0;background:rgba(54,79,107,.9);color:#fff;
+  font-size:11px;font-weight:700;padding:2px 7px;border-radius:0 0 8px 0}
+.shot .x{position:absolute;right:2px;top:2px;width:26px;height:26px;border-radius:50%;
+  background:rgba(0,0,0,.55);color:#fff;font-size:14px;display:flex;align-items:center;justify-content:center}
+.addshot{width:86px;height:114px;border-radius:8px;border:1.5px dashed var(--copper);
+  background:var(--copper-l);color:var(--copper-d);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:700}
+.addshot .cam{font-size:24px}
+.actbar{position:fixed;left:0;right:0;bottom:0;z-index:40;background:#fff;
+  border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(42,62,85,.08);
+  padding:10px 16px calc(env(safe-area-inset-bottom,0px) + 10px);display:flex;gap:10px;max-width:100%}
+.actbar .btn{flex:1}
+.empty{padding:28px 16px;text-align:center;color:var(--mut)}
+.empty .big{font-size:34px;margin-bottom:6px}
+.copperline{height:3px;background:linear-gradient(90deg,var(--copper),#E5BFA8);border-radius:2px;margin:2px 0 12px}
+.toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:var(--navy);
+  color:#fff;padding:11px 20px;border-radius:10px;font-size:14px;z-index:60;box-shadow:var(--sh);
+  opacity:0;transition:opacity .25s;pointer-events:none;max-width:90%;text-align:center}
+.toast.on{opacity:1}
+.progressbar{position:fixed;inset:0;background:rgba(42,62,85,.55);z-index:70;display:none;
+  align-items:center;justify-content:center;flex-direction:column;color:#fff;gap:14px}
+.progressbar.on{display:flex}
+.spin{width:44px;height:44px;border:4px solid rgba(255,255,255,.25);border-top-color:#E8BFA9;
+  border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+details.help{border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:#FBFAF8;margin-bottom:14px}
+details.help summary{font-weight:600;color:var(--navy);cursor:pointer}
+details.help .hint{margin-top:8px}
+.movebtns{display:flex;flex-direction:column;gap:4px}
+.movebtns button{width:34px;height:24px;border-radius:6px;background:#EEF1F4;color:var(--navy);font-size:12px}
+input[type=file]{display:none}
+.aicap{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#FBF6F2;border:1px dashed var(--copper);
+  border-radius:8px;padding:8px 10px;margin-top:8px;font-size:13px;color:var(--ink);line-height:1.35}
+.aicap.error{background:#FBEFEC;border-color:var(--warn);color:var(--warn)}
+.aicap b{color:var(--navy)}
+.chip.sm{padding:5px 10px;font-size:12px;min-height:0}
+.chip.ok{background:#E3F0E8;color:var(--ok);border-color:#BFE0CC}
+.spinnerdot{width:12px;height:12px;border:2px solid rgba(185,133,114,.35);border-top-color:var(--copper);
+  border-radius:50%;animation:sp .8s linear infinite;flex:0 0 auto}
+.modalOverlay{position:fixed;inset:0;background:rgba(42,62,85,.55);z-index:80;display:none;
+  align-items:flex-start;justify-content:center;padding:48px 16px;overflow:auto}
+.modalOverlay.on{display:flex}
+.modalCard{background:#fff;max-width:480px;width:100%;padding:22px 20px;border-radius:14px;box-shadow:var(--sh)}
+.aitoggle{display:flex;align-items:center;gap:10px}
+.aitoggle input{width:20px;height:20px}
+</style>
+</head>
+<body>
+
+<div id="bar" class="bar"></div>
+<div id="view" class="wrap"></div>
+<div id="actbar"></div>
+<div id="toast" class="toast"></div>
+<div id="busy" class="progressbar"><div class="spin"></div><div id="busytxt">Bezig…</div></div>
+<input type="file" id="camInput" accept="image/*" capture="environment" multiple>
+<input type="file" id="galInput" accept="image/*" multiple>
+<div id="settingsOverlay" class="modalOverlay"><div class="modalCard" id="settingsBody"></div></div>
+
+<script>
+
+/* =====================================================================
+   Rentscape Plaatsbeschrijving — invul-app (volledige versie, met camera)
+   Gehost als gewone website (bv. via GitHub Pages) — geen lokaal bestand,
+   geen afhankelijkheid van Claude's opslag. Data: dossiers in localStorage,
+   foto's als Blob in IndexedDB — beide 100% lokaal op dit toestel, volledig
+   offline bruikbaar zodra de pagina één keer geladen is (zie sw.js).
+   Export: ZIP (dossier.json + fotos/NNNN.jpg) → json2docx.js of rechtstreeks
+   hier aan Claude bezorgen.
+   ===================================================================== */
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const uid = () => Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),2400);}
+function busy(on,txt){$("#busy").classList.toggle("on",!!on);if(txt)$("#busytxt").textContent=txt;}
+
+/* ---------- IndexedDB (foto's) ---------- */
+let idb=null;
+function idbOpen(){return new Promise((res,rej)=>{
+  const r=indexedDB.open("rentscape-pb",1);
+  r.onupgradeneeded=()=>r.result.createObjectStore("photos");
+  r.onsuccess=()=>{idb=r.result;res();};
+  r.onerror=()=>rej(r.error);
+});}
+const photoPut=(id,blob)=>new Promise((res,rej)=>{const tx=idb.transaction("photos","readwrite");tx.objectStore("photos").put(blob,id);tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});
+const photoGet=id=>new Promise((res,rej)=>{const rq=idb.transaction("photos").objectStore("photos").get(id);rq.onsuccess=()=>res(rq.result||null);rq.onerror=()=>rej(rq.error);});
+const photoDel=id=>new Promise((res,rej)=>{const tx=idb.transaction("photos","readwrite");tx.objectStore("photos").delete(id);tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});
+
+/* ---------- storage (dossiers + instellingen) ---------- */
+let store={dossiers:[],phrases:null,settings:null};
+function loadStore(){try{const raw=localStorage.getItem("rentscape-pb");if(raw)store=JSON.parse(raw);}catch(e){console.warn("localStorage niet beschikbaar",e);}
+  if(!store.phrases)store.phrases=[
+    "Zoals standaard omschreven","Nieuwstaat","Geen opmerkingen","Aanwezig, werkend",
+    "Licht bevuild","Lichte schade","Lichte gebruikssporen","Kras aanwezig",
+    "Deur zoals standaard omschreven","Vloer zoals standaard omschreven","Plafond zoals standaard omschreven"];
+  if(!store.settings)store.settings={enabled:false,apiKey:"",model:"claude-haiku-4-5-20251001"};
+}
+let saveT=null;
+function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem("rentscape-pb",JSON.stringify(store));flashSaved();}catch(e){toast("Opslaan mislukt: geheugen vol?");}},350);}
+function flashSaved(){const el=$("#savedflag");if(el){el.textContent="✓ bewaard";setTimeout(()=>{if(el)el.textContent="";},1600);}}
+
+/* ---------- model ---------- */
+const WALLS=["Noordmuur","Oostmuur","Zuidmuur","Westmuur","Vloer","Plafond"];
+const WALLTAG={Noordmuur:"N",Oostmuur:"O",Zuidmuur:"Z",Westmuur:"W",Vloer:"VL",Plafond:"PL"};
+const ROOM_PRESETS=["Inkomhal","Toilet","Woonkamer","Leefkeuken","Keuken","Berging","Gang","Nachthal","Slaapkamer 1","Slaapkamer 2","Slaapkamer 3","Badkamer","Douchekamer","Bureau","Technische berging","Wasplaats","Zolder","Kelder","Map handleidingen"];
+const EXT_PRESETS=["Brievenbus","Terras","Tuin","Gevel","Autostaanplaats","Garage","Kelderberging","Fietsenberging"];
+const STD_DEFAULT=[
+ ["Muren","Bepleistering, nieuw geschilderd in lichte kleur — nieuwstaat"],
+ ["Vloeren","Keramische tegelvloer met bijpassende tegelplinten rondom — nieuwstaat"],
+ ["Plafonds","Bepleistering, nieuw geschilderd in lichte kleur — nieuwstaat"],
+ ["Ramen",""],["Binnendeuren",""],["Verwarming",""],["Lichtschakelaars","Witkleurig, type NIKO — nieuwstaat"],["Stopcontacten","Witkleurig, type NIKO — nieuwstaat"]];
+
+function newElement(name){return{id:uid(),name,bullets:[],photos:[],aiCaptions:{}};}
+function newRoom(title){return{id:uid(),title,intro:[],elements:WALLS.map(newElement)};}
+function newDossier(){return{
+  id:uid(),created:Date.now(),
+  meta:{adres:"",gemeente:"",type:"Appartement",soort:"Aanvang huur",datumOpmaak:"",opgesteldDoor:"James De Ly",
+    datumBezoek:new Date().toLocaleDateString("nl-BE"),weer:"Droog",gemeubeld:"Nee",contractDatum:"",contractIngang:""},
+  partijen:{verhuurder:{naam:"",adres1:"",adres2:""},huurder:{naam:"",adres1:"",adres2:""}},
+  standaard:STD_DEFAULT.map(([label,text])=>({label,text})),
+  rooms:[],exterieur:[],
+  meters:[{id:uid(),label:"Elektriciteit — meterstand dag",value:"",photos:[],aiCaptions:{}},
+          {id:uid(),label:"Elektriciteit — meterstand nacht",value:"",photos:[],aiCaptions:{}},
+          {id:uid(),label:"Water — meterstand",value:"",photos:[],aiCaptions:{}}],
+};}
+const dossierById=id=>store.dossiers.find(d=>d.id===id);
+
+/* doorlopende fotonummering in documentvolgorde */
+function numberPhotos(d){
+  const list=[];let n=1;
+  for(const r of d.rooms)for(const el of r.elements)for(const ph of el.photos)
+    list.push({nr:n++,id:ph,caption:`Interieur – ${r.title} – ${el.name}`});
+  for(const ex of d.exterieur)for(const ph of ex.photos)
+    list.push({nr:n++,id:ph,caption:`Exterieur details – ${ex.name}`});
+  for(const m of d.meters)for(const ph of m.photos)
+    list.push({nr:n++,id:ph,caption:`Meters – ${m.label}`});
+  return list;
+}
+function photoNr(d){const m={};for(const p of numberPhotos(d))m[p.id]=p.nr;return m;}
+
+/* ---------- foto compressie ---------- */
+function compress(file){return new Promise((res,rej)=>{
+  const img=new Image();const url=URL.createObjectURL(file);
+  img.onload=()=>{URL.revokeObjectURL(url);
+    const MAX=1400;let w=img.width,h=img.height;
+    if(Math.max(w,h)>MAX){const k=MAX/Math.max(w,h);w=Math.round(w*k);h=Math.round(h*k);}
+    const c=document.createElement("canvas");c.width=w;c.height=h;
+    c.getContext("2d").drawImage(img,0,0,w,h);
+    c.toBlob(b=>b?res(b):rej(new Error("compressie mislukt")),"image/jpeg",.82);};
+  img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error("foto onleesbaar"));};
+  img.src=url;});}
+
+/* ---------- routing ---------- */
+let route={v:"home"};
+function go(r){route=r;render();window.scrollTo(0,0);}
+
+/* ---------- render: top bar ---------- */
+function renderBar(){
+  const b=$("#bar");
+  let back="",title="",sub="";
+  if(route.v==="home"){title=`<span class="wm">RENT<b>SCAPE</b></span>`;sub="Plaatsbeschrijvingen";}
+  else{const d=dossierById(route.d);
+    back=`<button class="back" onclick='goBack()'>‹</button>`;
+    if(route.v==="dossier"){title=esc(d.meta.adres||"Nieuw dossier");sub=esc(d.meta.gemeente||d.meta.soort);}
+    if(route.v==="room"){const r=d.rooms.find(x=>x.id===route.r);title=esc(r.title);sub=esc(d.meta.adres);}
+    if(route.v==="ext"){title="Exterieur";sub=esc(d.meta.adres);}
+    if(route.v==="meters"){title="Meters";sub=esc(d.meta.adres);}
+  }
+  b.innerHTML=`${back}<div class="grow"><div class="ttl">${title}</div><div class="sub">${sub}</div></div><div class="saved" id="savedflag"></div>
+    <button class="back" style="margin-left:2px" onclick='openSettings()' title="Instellingen">⚙️</button>`;
+}
+function goBack(){
+  if(route.v==="room"||route.v==="ext"||route.v==="meters")go({v:"dossier",d:route.d});
+  else go({v:"home"});
+}
+
+/* ---------- render: home ---------- */
+function renderHome(){
+  const v=$("#view");
+  const rows=store.dossiers.slice().sort((a,b)=>b.created-a.created).map(d=>{
+    const nf=numberPhotos(d).length;
+    return `<div class="rowitem" onclick='go({v:"dossier",d:"${d.id}"})'>
+      <div class="t"><div class="nm">${esc(d.meta.adres||"(zonder adres)")}, ${esc(d.meta.gemeente||"")}</div>
+      <div class="meta">${esc(d.meta.soort)} · ${esc(d.meta.datumBezoek||"")} · ${d.rooms.length} ruimtes</div></div>
+      <span class="badge">${nf} foto's</span><span class="chev">›</span></div>`;
+  }).join("");
+  v.innerHTML=`
+  <details class="help"><summary>Hoe werkt het?</summary><div class="hint">
+    1. Maak een dossier en vul de gegevens in.&nbsp; 2. Voeg ruimtes toe en noteer per muur de vaststellingen — trek meteen foto's, de nummering loopt automatisch.&nbsp;
+    3. Vul exterieur en meterstanden aan.&nbsp; 4. Exporteer als ZIP en zet die om naar het Rentscape-Word-rapport (via het conversiescript of door de ZIP aan Claude te bezorgen).<br><br>
+    Alles wordt automatisch op dit toestel bewaard, ook zonder internet. Foto's worden verkleind opgeslagen (max. 1400 px).<br><br>
+    Via ⚙️ rechtsboven kan u AI-fotobeschrijving inschakelen: na elke foto stelt Claude een korte, feitelijke beschrijving voor die u nog moet goedkeuren — hiervoor is een eigen Anthropic API-sleutel en internetverbinding nodig.</div></details>
+  <div class="card"><div class="hd"><h2>Dossiers</h2></div>
+  ${rows||`<div class="empty"><div class="big">🏠</div>Nog geen dossiers.<br>Start hieronder uw eerste plaatsbeschrijving.</div>`}</div>`;
+  $("#actbar").innerHTML=`<div class="actbar"><button class="btn c" onclick="createDossier()">＋ Nieuw dossier</button></div>`;
+}
+function createDossier(){const d=newDossier();store.dossiers.push(d);save();go({v:"dossier",d:d.id});}
+
+/* ---------- render: dossier ---------- */
+function metaField(d,path,label,ph,type){ 
+  return `<div class="fld"><label>${label}</label><input value="${esc(get(d,path))}" placeholder="${ph||""}"
+    oninput='set("${d.id}","${path}",this.value)'></div>`;}
+function get(d,path){return path.split(".").reduce((o,k)=>o?.[k],d)??"";}
+function set(id,path,val){const d=dossierById(id);const ks=path.split(".");let o=d;
+  for(let i=0;i<ks.length-1;i++)o=o[ks[i]];o[ks.at(-1)]=val;save();
+  if(path==="meta.adres"||path==="meta.gemeente")renderBar();}
+
+function renderDossier(){
+  const d=dossierById(route.d);if(!d)return go({v:"home"});
+  const nums=photoNr(d);
+  const roomRows=d.rooms.map((r,i)=>{
+    const nf=r.elements.reduce((s,e)=>s+e.photos.length,0);
+    const nb=r.elements.reduce((s,e)=>s+e.bullets.length,0)+r.intro.length;
+    return `<div class="rowitem">
+      <div class="movebtns"><button onclick='moveRoom("${d.id}",${i},-1)'>▲</button><button onclick='moveRoom("${d.id}",${i},1)'>▼</button></div>
+      <div class="t" onclick='go({v:"room",d:"${d.id}",r:"${r.id}"})'><div class="nm">${esc(r.title)}</div>
+      <div class="meta">${nb} vaststellingen · ${nf} foto's</div></div>
+      <span class="badge">${nf}📷</span>
+      <button class="btn icon danger" onclick='delRoom("${d.id}","${r.id}")'>🗑</button>
+      <span class="chev" onclick='go({v:"room",d:"${d.id}",r:"${r.id}"})'>›</span></div>`;}).join("");
+  const presetOpts=ROOM_PRESETS.map(x=>`<option>${x}</option>`).join("");
+  const stdRows=d.standaard.map((s,i)=>`
+    <div class="fld"><label>${esc(s.label)}</label>
+    <textarea oninput='stdSet("${d.id}",${i},this.value)'>${esc(s.text)}</textarea></div>`).join("");
+  const extN=d.exterieur.reduce((s,e)=>s+e.photos.length,0);
+  const metN=d.meters.reduce((s,m)=>s+m.photos.length,0);
+  const tot=numberPhotos(d).length;
+
+  $("#view").innerHTML=`
+  <div class="card"><div class="hd"><span class="eyebrow">1 · Dossier</span><h2>Gegevens van het pand</h2></div>
+  <div class="bd"><div class="grid2">
+    ${metaField(d,"meta.adres","Adres","Orlaystraat 235")}
+    ${metaField(d,"meta.gemeente","Postcode en gemeente","9140 Temse")}
+    <div class="fld"><label>Type</label><select onchange='set("${d.id}","meta.type",this.value)'>
+      ${["Appartement","Woning","Studio","Studentenkamer","Handelspand","Kantoor"].map(x=>`<option ${d.meta.type===x?"selected":""}>${x}</option>`).join("")}</select></div>
+    <div class="fld"><label>Soort plaatsbeschrijving</label><select onchange='set("${d.id}","meta.soort",this.value)'>
+      ${["Aanvang huur","Einde huur"].map(x=>`<option ${d.meta.soort===x?"selected":""}>${x}</option>`).join("")}</select></div>
+    ${metaField(d,"meta.datumBezoek","Datum plaatsbezoek","dd/mm/jjjj")}
+    ${metaField(d,"meta.datumOpmaak","Datum van opmaak","dd/mm/jjjj")}
+    ${metaField(d,"meta.opgesteldDoor","Opgesteld door","")}
+    <div class="fld"><label>Weersgesteldheid</label><select onchange='set("${d.id}","meta.weer",this.value)'>
+      ${["Droog","Regen","Bewolkt","Sneeuw"].map(x=>`<option ${d.meta.weer===x?"selected":""}>${x}</option>`).join("")}</select></div>
+    <div class="fld"><label>Waren de lokalen gemeubeld?</label><select onchange='set("${d.id}","meta.gemeubeld",this.value)'>
+      ${["Nee","Ja","Gedeeltelijk"].map(x=>`<option ${d.meta.gemeubeld===x?"selected":""}>${x}</option>`).join("")}</select></div>
+    ${metaField(d,"meta.contractDatum","Huurovereenkomst dateert van","dd/mm/jjjj")}
+    ${metaField(d,"meta.contractIngang","Huurovereenkomst gaat in vanaf","dd/mm/jjjj")}
+  </div></div></div>
+
+  <div class="card"><div class="hd"><span class="eyebrow">2 · Standaard</span><h2>Standaardafwerking</h2></div>
+  <div class="bd"><div class="hint" style="margin-bottom:10px">Deze afwerkingen gelden voor het hele pand. In de ruimtes verwijst u er kort naar met "zoals standaard omschreven".</div>${stdRows}</div></div>
+
+  <div class="card"><div class="hd"><span class="eyebrow">3 · Interieur</span><h2>Ruimtes</h2><span class="badge n">${d.rooms.length}</span></div>
+  ${roomRows||`<div class="empty">Nog geen ruimtes — voeg ze toe in de volgorde van uw rondgang.</div>`}
+  <div class="bd"><div class="rowbtns">
+    <select id="roomPreset" style="flex:1;min-width:160px">${presetOpts}<option>— Eigen naam —</option></select>
+    <button class="btn c sm" onclick='addRoom("${d.id}")'>＋ Ruimte toevoegen</button></div></div></div>
+
+  <div class="card"><div class="hd"><span class="eyebrow">4 · Buiten</span><h2>Exterieur</h2><span class="badge">${extN}📷</span></div>
+  <div class="rowitem" onclick='go({v:"ext",d:"${d.id}"})'><div class="t"><div class="nm">${d.exterieur.length} onderdelen</div>
+  <div class="meta">Brievenbus, terras, autostaanplaats, kelderberging…</div></div><span class="chev">›</span></div></div>
+
+  <div class="card"><div class="hd"><span class="eyebrow">5 · Tellers</span><h2>Meters</h2><span class="badge">${metN}📷</span></div>
+  <div class="rowitem" onclick='go({v:"meters",d:"${d.id}"})'><div class="t"><div class="nm">Meterstanden & fotobewijs</div>
+  <div class="meta">Elektriciteit, water, gas…</div></div><span class="chev">›</span></div></div>
+
+  <div class="card"><div class="hd"><span class="eyebrow">6 · Partijen</span><h2>Verhuurder & huurder</h2></div>
+  <div class="bd"><div class="grid2">
+    <div>${metaField(d,"partijen.verhuurder.naam","Verhuurder — naam","")}
+        ${metaField(d,"partijen.verhuurder.adres1","Straat + nummer","")}
+        ${metaField(d,"partijen.verhuurder.adres2","Postcode gemeente","")}</div>
+    <div>${metaField(d,"partijen.huurder.naam","Huurder — naam","")}
+        ${metaField(d,"partijen.huurder.adres1","Straat + nummer","")}
+        ${metaField(d,"partijen.huurder.adres2","Postcode gemeente","")}</div>
+  </div></div></div>
+
+  <div class="card"><div class="bd">
+    <div class="rowbtns" style="justify-content:space-between;align-items:center">
+      <div><b style="color:var(--navy)">${tot} foto's</b> <span class="hint">in dit dossier</span></div>
+      <button class="btn g sm danger" onclick='delDossier("${d.id}")'>Dossier verwijderen</button>
+    </div></div></div>`;
+  $("#actbar").innerHTML=`<div class="actbar">
+    <button class="btn g" onclick='exportJSON("${d.id}")'>JSON</button>
+    <button class="btn c" onclick='exportZIP("${d.id}")'>⬇︎ Exporteer ZIP (rapport)</button></div>`;
+}
+function stdSet(id,i,val){dossierById(id).standaard[i].text=val;save();}
+function addRoom(id){const d=dossierById(id);const sel=$("#roomPreset").value;
+  let name=sel==="— Eigen naam —"?prompt("Naam van de ruimte:"):sel;
+  if(!name)return;d.rooms.push(newRoom(name.trim()));save();renderDossier();}
+function delRoom(id,rid){const d=dossierById(id);const r=d.rooms.find(x=>x.id===rid);
+  if(!confirm(`Ruimte "${r.title}" en alle foto's ervan verwijderen?`))return;
+  r.elements.forEach(e=>e.photos.forEach(p=>photoDel(p)));
+  d.rooms=d.rooms.filter(x=>x.id!==rid);save();renderDossier();}
+function moveRoom(id,i,dir){const d=dossierById(id);const j=i+dir;
+  if(j<0||j>=d.rooms.length)return;[d.rooms[i],d.rooms[j]]=[d.rooms[j],d.rooms[i]];save();renderDossier();}
+function delDossier(id){const d=dossierById(id);
+  if(!confirm(`Dossier "${d.meta.adres||"zonder adres"}" volledig verwijderen (incl. foto's)?`))return;
+  numberPhotos(d).forEach(p=>photoDel(p.id));
+  store.dossiers=store.dossiers.filter(x=>x.id!==id);save();go({v:"home"});}
+
+/* ---------- render: elementen (gedeeld door room/ext/meters) ---------- */
+const thumbCache={};
+async function thumbURL(id){if(thumbCache[id])return thumbCache[id];
+  const b=await photoGet(id);if(!b)return"";const u=URL.createObjectURL(b);thumbCache[id]=u;return u;}
+
+function elementHTML(d,el,ctx){ // ctx: {kind:'room'|'ext'|'meter', roomId?}
+  const nums=photoNr(d);
+  const tag=WALLTAG[el.name]||el.name.slice(0,2).toUpperCase();
+  const alt=!WALLTAG[el.name];
+  const nrs=el.photos.map(p=>nums[p]).filter(Boolean);
+  const fnr=nrs.length?`Foto's ${nrs[0]}–${nrs.at(-1)}`:"";
+  const bullets=el.bullets.map((b,i)=>`
+    <div class="bullet"><span class="dot">•</span>
+    <textarea oninput='bulletSet("${d.id}","${el.id}",${i},this.value)'>${esc(b)}</textarea>
+    <button class="del" onclick='bulletDel("${d.id}","${el.id}",${i})'>✕</button></div>`).join("");
+  const chips=store.phrases.map(p=>`<button class="chip" onclick='bulletAdd("${d.id}","${el.id}",${JSON.stringify(p)})'>${esc(p)}</button>`).join("");
+  const shots=el.photos.map(p=>`
+    <div class="shot" data-ph="${p}"><img data-src="${p}" alt="">
+    <span class="nr">${nums[p]||"–"}</span>
+    <button class="x" onclick='shotDel("${d.id}","${el.id}","${p}")'>✕</button></div>`).join("");
+  const cap=el.aiCaptions||{};
+  const aiRow=Object.keys(cap).filter(pid=>nums[pid]!=null).map(pid=>{
+    const c=cap[pid],nr=nums[pid];
+    if(c.status==="pending")return `<div class="aicap"><span class="spinnerdot"></span>Foto ${nr}: AI beschrijft dit…</div>`;
+    if(c.status==="error")return `<div class="aicap error">⚠️ Foto ${nr}: ${esc(c.text)}
+      <button class="chip sm" onclick='aiRetry("${d.id}","${el.id}","${pid}")'>↻ opnieuw proberen</button>
+      <button class="chip sm" onclick='aiDiscard("${d.id}","${el.id}","${pid}")'>✕</button></div>`;
+    return `<div class="aicap">🤖 <b>Foto ${nr}:</b> ${esc(c.text)}
+      <button class="chip sm ok" onclick='aiAccept("${d.id}","${el.id}","${pid}")'>✓ Overnemen als vaststelling</button>
+      <button class="chip sm" onclick='aiDiscard("${d.id}","${el.id}","${pid}")'>✕ negeren</button></div>`;
+  }).join("");
+  return `<div class="el"><div class="ehd">
+    <span class="tag${alt?" alt":""}">${tag}</span><span class="nm">${esc(el.name)}</span>
+    <span class="fnr">${fnr}</span>
+    ${ctx.custom?`<button class="btn icon danger" onclick='elDel("${d.id}","${el.id}","${ctx.kind}")'>🗑</button>`:""}</div>
+  <div class="ebd">
+    ${bullets||`<div class="hint" style="margin-bottom:8px">Nog geen vaststellingen.</div>`}
+    <div class="chips">${chips}<button class="chip" style="background:#EEF1F4;border-color:#DDE3EA;color:var(--navy)" onclick='bulletAdd("${d.id}","${el.id}","")'>＋ vrije tekst</button></div>
+    <div class="shots">${shots}
+      <button class="addshot" onclick='shotAdd("${d.id}","${el.id}",true)'><span class="cam">📷</span>Camera</button>
+      <button class="addshot" style="border-style:solid" onclick='shotAdd("${d.id}","${el.id}",false)'><span class="cam">🖼</span>Galerij</button>
+    </div>
+    ${aiRow}
+    </div></div>`;
+}
+function findEl(d,elid){for(const r of d.rooms)for(const e of r.elements)if(e.id===elid)return e;
+  for(const e of d.exterieur)if(e.id===elid)return e;
+  for(const m of d.meters)if(m.id===elid)return m;return null;}
+function elementContext(d,elid){
+  for(const r of d.rooms)for(const e of r.elements)if(e.id===elid)return{kind:"room",roomTitle:r.title,elName:e.name};
+  for(const e of d.exterieur)if(e.id===elid)return{kind:"ext",roomTitle:"Exterieur",elName:e.name};
+  for(const m of d.meters)if(m.id===elid)return{kind:"meter",roomTitle:"Meters",elName:m.label};
+  return null;
+}
+function bulletAdd(id,elid,txt){const d=dossierById(id);const e=findEl(d,elid);e.bullets.push(txt);save();render();}
+function bulletSet(id,elid,i,v){const e=findEl(dossierById(id),elid);e.bullets[i]=v;save();}
+function bulletDel(id,elid,i){const e=findEl(dossierById(id),elid);e.bullets.splice(i,1);save();render();}
+function elDel(id,elid,kind){const d=dossierById(id);
+  if(!confirm("Onderdeel en foto's verwijderen?"))return;
+  const e=findEl(d,elid);e.photos.forEach(p=>photoDel(p));
+  if(kind==="ext")d.exterieur=d.exterieur.filter(x=>x.id!==elid);
+  if(kind==="meter")d.meters=d.meters.filter(x=>x.id!==elid);
+  for(const r of d.rooms)r.elements=r.elements.filter(x=>x.id!==elid);
+  save();render();}
+
+let pendingShot=null;
+function shotAdd(id,elid,cam){pendingShot={id,elid};(cam?$("#camInput"):$("#galInput")).click();}
+async function handleFiles(files){
+  if(!pendingShot||!files.length)return;
+  const {id,elid}=pendingShot;pendingShot=null;
+  const d=dossierById(id);const e=findEl(d,elid);
+  const ctx=elementContext(d,elid);
+  const aiOn=store.settings?.enabled&&store.settings?.apiKey&&ctx&&ctx.kind!=="meter";
+  busy(true,`Foto's verwerken… (0/${files.length})`);
+  let done=0;const newIds=[];
+  for(const f of files){
+    try{const blob=await compress(f);const pid=uid();
+      await photoPut(pid,blob);e.photos.push(pid);newIds.push(pid);}catch(err){toast("Foto overgeslagen: "+err.message);}
+    done++; $("#busytxt").textContent=`Foto's verwerken… (${done}/${files.length})`;
+  }
+  busy(false);save();render();
+  if(aiOn)for(const pid of newIds)describePhotoAI(id,elid,pid,ctx); // fire-and-forget, elk voor zich
+}
+$("#camInput").addEventListener("change",ev=>{handleFiles([...ev.target.files]);ev.target.value="";});
+$("#galInput").addEventListener("change",ev=>{handleFiles([...ev.target.files]);ev.target.value="";});
+async function shotDel(id,elid,pid){if(!confirm("Foto verwijderen?"))return;
+  const e=findEl(dossierById(id),elid);e.photos=e.photos.filter(x=>x!==pid);
+  await photoDel(pid);if(thumbCache[pid]){URL.revokeObjectURL(thumbCache[pid]);delete thumbCache[pid];}
+  save();render();}
+async function hydrateThumbs(){for(const img of document.querySelectorAll("img[data-src]")){
+  img.src=await thumbURL(img.dataset.src);img.removeAttribute("data-src");}}
+
+/* ---------- AI-fotobeschrijving (optioneel, eigen Anthropic API-key) ---------- */
+function resizeForAI(blob,maxDim){return new Promise((res,rej)=>{
+  const img=new Image();const url=URL.createObjectURL(blob);
+  img.onload=()=>{URL.revokeObjectURL(url);
+    let w=img.width,h=img.height;
+    if(Math.max(w,h)>maxDim){const k=maxDim/Math.max(w,h);w=Math.round(w*k);h=Math.round(h*k);}
+    const c=document.createElement("canvas");c.width=w;c.height=h;
+    c.getContext("2d").drawImage(img,0,0,w,h);
+    c.toBlob(b=>b?res(b):rej(new Error("kon foto niet verkleinen")),"image/jpeg",.72);};
+  img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error("foto onleesbaar"));};
+  img.src=url;});}
+function blobToBase64(blob){return new Promise((res,rej)=>{
+  const r=new FileReader();
+  r.onload=()=>res(String(r.result).split(",")[1]);
+  r.onerror=()=>rej(new Error("encoderen mislukt"));
+  r.readAsDataURL(blob);});}
+
+const AI_SYSTEM_PROMPT=`Je bent een ervaren vastgoeddeskundige die een tegensprekelijke plaatsbeschrijving (Belgisch huurrecht) opstelt. Beschrijf objectief en feitelijk wat zichtbaar is op de foto, in maximaal één korte zin, in de telegramstijl van een proces-verbaal (bijvoorbeeld: "Chromé mengkraan aanwezig, werkend", "Lichte kras op deurpaneel", "Wit geschilderd plafond, nieuwstaat"). Vermeld enkel wat u zeker kan zien; gebruik geen vermoedens, meningen, merknamen die u niet duidelijk kan lezen, of namen van personen. Als er niets specifieks te melden valt, antwoord dan exact: "Geen bijzonderheden zichtbaar". Antwoord uitsluitend met de beschrijving zelf, in het Nederlands, zonder aanhalingstekens en zonder inleidende tekst.`;
+
+async function describePhotoAI(dossierId,elid,pid,ctx){
+  const d=dossierById(dossierId);const e=findEl(d,elid);if(!e)return;
+  if(!e.aiCaptions)e.aiCaptions={};
+  e.aiCaptions[pid]={status:"pending",text:""};
+  render();
+  try{
+    const blob=await photoGet(pid);
+    if(!blob)throw new Error("foto niet gevonden op dit toestel");
+    const small=await resizeForAI(blob,900);
+    const b64=await blobToBase64(small);
+    const resp=await fetch("https://api.anthropic.com/v1/messages",{
+      method:"POST",
+      headers:{
+        "content-type":"application/json",
+        "x-api-key":store.settings.apiKey,
+        "anthropic-version":"2023-06-01",
+        "anthropic-dangerous-direct-browser-access":"true",
+      },
+      body:JSON.stringify({
+        model:store.settings.model||"claude-haiku-4-5-20251001",
+        max_tokens:80,
+        system:AI_SYSTEM_PROMPT,
+        messages:[{role:"user",content:[
+          {type:"image",source:{type:"base64",media_type:"image/jpeg",data:b64}},
+          {type:"text",text:`Ruimte: ${ctx.roomTitle} — Onderdeel: ${ctx.elName}. Beschrijf deze foto voor de plaatsbeschrijving.`},
+        ]}],
+      }),
+    });
+    if(!resp.ok){
+      let msg="HTTP "+resp.status;
+      try{const j=await resp.json();msg=j?.error?.message||msg;}catch(_){}
+      if(resp.status===401)msg="Ongeldige API-sleutel — controleer deze in Instellingen";
+      throw new Error(msg);
+    }
+    const data=await resp.json();
+    const txt=(data.content||[]).filter(b=>b.type==="text").map(b=>b.text).join(" ").trim()||"Geen bijzonderheden zichtbaar";
+    e.aiCaptions[pid]={status:"done",text:txt};
+  }catch(err){
+    e.aiCaptions[pid]={status:"error",text:err.message||"Beschrijving mislukt"};
+  }
+  save();render();
+}
+function aiAccept(id,elid,pid){const d=dossierById(id);const e=findEl(d,elid);
+  const c=e.aiCaptions?.[pid];if(!c)return;
+  e.bullets.push(c.text);delete e.aiCaptions[pid];save();render();}
+function aiDiscard(id,elid,pid){const e=findEl(dossierById(id),elid);
+  if(e.aiCaptions)delete e.aiCaptions[pid];save();render();}
+function aiRetry(id,elid,pid){const d=dossierById(id);const ctx=elementContext(d,elid);
+  describePhotoAI(id,elid,pid,ctx);}
+
+/* ---------- instellingen ---------- */
+function renderSettings(){
+  const s=store.settings;
+  $("#settingsBody").innerHTML=`
+    <h2 style="color:var(--navy);margin-bottom:6px">Instellingen</h2>
+    <div class="eyebrow" style="margin-bottom:10px">AI-fotobeschrijving</div>
+    <div class="hint" style="margin-bottom:14px">Laat elke foto meteen na het nemen kort beschrijven door Claude. U controleert en aanvaardt elke suggestie zelf voor ze als vaststelling in het rapport komt — er wordt nooit automatisch iets overgenomen.</div>
+    <div class="fld aitoggle"><input type="checkbox" id="aiEnabled" ${s.enabled?"checked":""}>
+      <label for="aiEnabled" style="margin:0">AI-fotobeschrijving inschakelen</label></div>
+    <div class="fld"><label>Anthropic API-sleutel</label>
+      <input type="password" id="aiKey" placeholder="sk-ant-…" value="${esc(s.apiKey)}" autocomplete="off"></div>
+    <div class="fld"><label>Model</label>
+      <select id="aiModel">
+        <option value="claude-haiku-4-5-20251001" ${s.model==="claude-haiku-4-5-20251001"?"selected":""}>Haiku 4.5 — snel en goedkoop</option>
+        <option value="claude-sonnet-5" ${s.model==="claude-sonnet-5"?"selected":""}>Sonnet 5 — trager, nauwkeuriger</option>
+      </select></div>
+    <div class="hint" style="margin-bottom:18px">Vereist internetverbinding op het moment van de foto. Uw sleutel wordt enkel lokaal op dit toestel bewaard; elke foto die u laat beschrijven wordt hiervoor rechtstreeks naar de Anthropic API gestuurd. Verbruik wordt gefactureerd op uw eigen API-account — Rentscape ziet of bewaart deze foto's niet.</div>
+    <div class="rowbtns">
+      <button class="btn g" style="flex:1" onclick='closeSettings()'>Annuleren</button>
+      <button class="btn c" style="flex:1" onclick='saveSettings()'>Bewaren</button>
+    </div>`;
+}
+function openSettings(){renderSettings();$("#settingsOverlay").classList.add("on");}
+function closeSettings(){$("#settingsOverlay").classList.remove("on");}
+function saveSettings(){
+  const enabled=$("#aiEnabled").checked;const apiKey=$("#aiKey").value.trim();const model=$("#aiModel").value;
+  if(enabled&&!apiKey){toast("Vul een API-sleutel in om AI-beschrijving te gebruiken");return;}
+  store.settings={enabled,apiKey,model};save();closeSettings();toast("Instellingen bewaard");
+}
+
+/* ---------- render: room ---------- */
+function renderRoom(){
+  const d=dossierById(route.d);const r=d.rooms.find(x=>x.id===route.r);
+  if(!r)return go({v:"dossier",d:d.id});
+  const intro=r.intro.map((b,i)=>`
+    <div class="bullet"><span class="dot">•</span>
+    <textarea oninput='introSet("${d.id}","${r.id}",${i},this.value)'>${esc(b)}</textarea>
+    <button class="del" onclick='introDel("${d.id}","${r.id}",${i})'>✕</button></div>`).join("");
+  const els=r.elements.map(el=>elementHTML(d,el,{kind:"room"})).join("");
+  $("#view").innerHTML=`
+  <div class="card"><div class="hd"><span class="eyebrow">Ruimte</span><h2 style="flex:1">${esc(r.title)}</h2>
+    <button class="btn g sm" onclick='renameRoom("${d.id}","${r.id}")'>✎ hernoem</button></div>
+  <div class="bd">
+    <div class="eyebrow" style="margin-bottom:6px">Algemene opmerking</div>
+    ${intro||""}
+    <div class="chips">${store.phrases.slice(0,4).map(p=>`<button class="chip" onclick='introAdd("${d.id}","${r.id}",${JSON.stringify(p)})'>${esc(p)}</button>`).join("")}
+    <button class="chip" style="background:#EEF1F4;border-color:#DDE3EA;color:var(--navy)" onclick='introAdd("${d.id}","${r.id}","")'>＋ vrije tekst</button></div>
+  </div></div>
+  <div class="copperline"></div>
+  ${els}
+  <div class="rowbtns" style="margin:6px 0 20px">
+    <button class="btn line" style="flex:1" onclick='addCustomEl("${d.id}","${r.id}")'>＋ Extra onderdeel (bv. Keukenmeubel, Badkamermeubel)</button></div>`;
+  $("#actbar").innerHTML=`<div class="actbar"><button class="btn p" onclick='goBack()'>✓ Klaar met ${esc(r.title)}</button></div>`;
+  hydrateThumbs();
+}
+function introAdd(id,rid,t){const r=dossierById(id).rooms.find(x=>x.id===rid);r.intro.push(t);save();render();}
+function introSet(id,rid,i,v){dossierById(id).rooms.find(x=>x.id===rid).intro[i]=v;save();}
+function introDel(id,rid,i){dossierById(id).rooms.find(x=>x.id===rid).intro.splice(i,1);save();render();}
+function renameRoom(id,rid){const r=dossierById(id).rooms.find(x=>x.id===rid);
+  const n=prompt("Naam van de ruimte:",r.title);if(n){r.title=n.trim();save();render();}}
+function addCustomEl(id,rid){const n=prompt("Naam van het onderdeel:","Keukenmeubel");
+  if(!n)return;const r=dossierById(id).rooms.find(x=>x.id===rid);
+  r.elements.push(newElement(n.trim()));save();render();}
+
+/* ---------- render: exterieur ---------- */
+function renderExt(){
+  const d=dossierById(route.d);
+  const els=d.exterieur.map(el=>elementHTML(d,el,{kind:"ext",custom:true})).join("");
+  const opts=EXT_PRESETS.map(x=>`<option>${x}</option>`).join("");
+  $("#view").innerHTML=`
+  <div class="card"><div class="hd"><span class="eyebrow">4 · Buiten</span><h2>Exterieur details</h2></div>
+  <div class="bd hint">Voeg de onderdelen toe die bij dit pand horen en documenteer ze met vaststellingen en foto's.</div></div>
+  ${els||""}
+  <div class="rowbtns" style="margin-bottom:20px">
+    <select id="extPreset" style="flex:1;min-width:150px">${opts}<option>— Eigen naam —</option></select>
+    <button class="btn c sm" onclick='addExt("${d.id}")'>＋ Toevoegen</button></div>`;
+  $("#actbar").innerHTML=`<div class="actbar"><button class="btn p" onclick='goBack()'>✓ Klaar met exterieur</button></div>`;
+  hydrateThumbs();
+}
+function addExt(id){const sel=$("#extPreset").value;
+  let n=sel==="— Eigen naam —"?prompt("Naam van het onderdeel:"):sel;
+  if(!n)return;dossierById(id).exterieur.push(newElement(n.trim()));save();render();}
+
+/* ---------- render: meters ---------- */
+function renderMeters(){
+  const d=dossierById(route.d);const nums=photoNr(d);
+  const rows=d.meters.map(m=>{
+    const shots=m.photos.map(p=>`
+      <div class="shot"><img data-src="${p}"><span class="nr">${nums[p]||"–"}</span>
+      <button class="x" onclick='shotDel("${d.id}","${m.id}","${p}")'>✕</button></div>`).join("");
+    return `<div class="el"><div class="ehd"><span class="tag alt">M</span>
+      <input style="flex:1;border:0;background:transparent;font-weight:600;color:var(--navy);padding:4px"
+        value="${esc(m.label)}" oninput='meterLabel("${d.id}","${m.id}",this.value)'>
+      <button class="btn icon danger" onclick='elDel("${d.id}","${m.id}","meter")'>🗑</button></div>
+    <div class="ebd">
+      <div class="fld"><label>Stand / nummer</label>
+      <input value="${esc(m.value)}" placeholder="bv. 001234,5 kWh — EAN 54…" oninput='meterVal("${d.id}","${m.id}",this.value)'></div>
+      <div class="shots">${shots}
+        <button class="addshot" onclick='shotAdd("${d.id}","${m.id}",true)'><span class="cam">📷</span>Camera</button>
+        <button class="addshot" style="border-style:solid" onclick='shotAdd("${d.id}","${m.id}",false)'><span class="cam">🖼</span>Galerij</button>
+      </div></div></div>`;}).join("");
+  $("#view").innerHTML=`
+  <div class="card"><div class="hd"><span class="eyebrow">5 · Tellers</span><h2>Meterstanden</h2></div>
+  <div class="bd hint">Noteer de stand en leg elke meter fotografisch vast — de foto geldt als bewijs bij aanvang van de huur.</div></div>
+  ${rows}
+  <div class="rowbtns" style="margin-bottom:20px">
+    <button class="btn line" style="flex:1" onclick='addMeter("${d.id}")'>＋ Extra meter (bv. Gas)</button></div>`;
+  $("#actbar").innerHTML=`<div class="actbar"><button class="btn p" onclick='goBack()'>✓ Klaar met meters</button></div>`;
+  hydrateThumbs();
+}
+function meterLabel(id,mid,v){dossierById(id).meters.find(x=>x.id===mid).label=v;save();}
+function meterVal(id,mid,v){dossierById(id).meters.find(x=>x.id===mid).value=v;save();}
+function addMeter(id){const n=prompt("Naam van de meter:","Gas — meterstand");
+  if(!n)return;dossierById(id).meters.push({id:uid(),label:n.trim(),value:"",photos:[],aiCaptions:{}});save();render();}
+
+/* ---------- export ---------- */
+function exportModel(d){
+  const numbered=numberPhotos(d);
+  return {
+    app:"rentscape-plaatsbeschrijving",version:1,exported:new Date().toISOString(),
+    meta:d.meta,partijen:d.partijen,standaard:d.standaard,
+    rooms:d.rooms.map(r=>({title:r.title,intro:r.intro.filter(Boolean),
+      elements:r.elements.map(e=>({name:e.name,bullets:e.bullets.filter(Boolean),
+        photos:e.photos.map(p=>numbered.find(x=>x.id===p).nr)}))})),
+    exterieur:d.exterieur.map(e=>({name:e.name,bullets:e.bullets.filter(Boolean),
+      photos:e.photos.map(p=>numbered.find(x=>x.id===p).nr)})),
+    meters:d.meters.map(m=>({label:m.label,value:m.value,
+      photos:m.photos.map(p=>numbered.find(x=>x.id===p).nr)})),
+    photos:numbered.map(p=>({nr:p.nr,file:`fotos/${String(p.nr).padStart(4,"0")}.jpg`,caption:`${p.nr}. ${p.caption}`}))
+  };
+}
+function download(name,blob){const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);}
+function fnameBase(d){return (d.meta.adres||"plaatsbeschrijving").replace(/[^\w\- ]+/g,"").replace(/\s+/g,"_");}
+function countPendingAI(d){let n=0;
+  const scan=arr=>arr.forEach(e=>{if(e.aiCaptions)n+=Object.keys(e.aiCaptions).length;});
+  d.rooms.forEach(r=>scan(r.elements));scan(d.exterieur);return n;}
+function exportJSON(id){const d=dossierById(id);
+  const pend=countPendingAI(d);
+  if(pend>0&&!confirm(`Er ${pend===1?"staat":"staan"} nog ${pend} AI-beschrijving${pend===1?"":"en"} klaar om te controleren. Niet-overgenomen suggesties komen niet in het rapport. Toch exporteren?`))return;
+  download(fnameBase(d)+".json",new Blob([JSON.stringify(exportModel(d),null,1)],{type:"application/json"}));
+  toast("JSON geëxporteerd");}
+
+/* store-only ZIP writer (geen compressie — jpeg is al gecomprimeerd) */
+const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;
+  for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+function crc32(u8){let c=0xFFFFFFFF;for(let i=0;i<u8.length;i++)c=CRC_T[(c^u8[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+function zipBuild(entries){ // entries: [{name, data:Uint8Array}]
+  const enc=new TextEncoder();const parts=[];const central=[];let off=0;
+  const dt=new Date();const dosT=((dt.getHours()<<11)|(dt.getMinutes()<<5)|(dt.getSeconds()>>1))&0xFFFF;
+  const dosD=(((dt.getFullYear()-1980)<<9)|((dt.getMonth()+1)<<5)|dt.getDate())&0xFFFF;
+  for(const e of entries){
+    const nm=enc.encode(e.name);const crc=crc32(e.data);const sz=e.data.length;
+    const lh=new DataView(new ArrayBuffer(30));
+    lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0,true);lh.setUint16(8,0,true);
+    lh.setUint16(10,dosT,true);lh.setUint16(12,dosD,true);lh.setUint32(14,crc,true);
+    lh.setUint32(18,sz,true);lh.setUint32(22,sz,true);lh.setUint16(26,nm.length,true);lh.setUint16(28,0,true);
+    parts.push(new Uint8Array(lh.buffer),nm,e.data);
+    const ch=new DataView(new ArrayBuffer(46));
+    ch.setUint32(0,0x02014b50,true);ch.setUint16(4,20,true);ch.setUint16(6,20,true);
+    ch.setUint16(8,0,true);ch.setUint16(10,0,true);ch.setUint16(12,dosT,true);ch.setUint16(14,dosD,true);ch.setUint32(16,crc,true);
+    ch.setUint32(20,sz,true);ch.setUint32(24,sz,true);ch.setUint16(28,nm.length,true);
+    ch.setUint32(42,off,true);
+    central.push(new Uint8Array(ch.buffer),nm);
+    off+=30+nm.length+sz;
+  }
+  let cSize=0;central.forEach(u=>cSize+=u.length);
+  const eo=new DataView(new ArrayBuffer(22));
+  eo.setUint32(0,0x06054b50,true);eo.setUint16(8,entries.length,true);eo.setUint16(10,entries.length,true);
+  eo.setUint32(12,cSize,true);eo.setUint32(16,off,true);
+  return new Blob([...parts,...central,new Uint8Array(eo.buffer)],{type:"application/zip"});
+}
+async function exportZIP(id){
+  const d=dossierById(id);
+  const pend=countPendingAI(d);
+  if(pend>0&&!confirm(`Er ${pend===1?"staat":"staan"} nog ${pend} AI-beschrijving${pend===1?"":"en"} klaar om te controleren. Niet-overgenomen suggesties komen niet in het rapport. Toch exporteren?`))return;
+  const model=exportModel(d);const numbered=numberPhotos(d);
+  busy(true,"Export voorbereiden…");
+  try{
+    const entries=[{name:"dossier.json",data:new TextEncoder().encode(JSON.stringify(model,null,1))}];
+    let i=0;
+    for(const p of numbered){
+      i++;$("#busytxt").textContent=`Foto ${i}/${numbered.length} toevoegen…`;
+      const blob=await photoGet(p.id);
+      if(!blob){toast(`Foto ${p.nr} ontbreekt en werd overgeslagen`);continue;}
+      entries.push({name:`fotos/${String(p.nr).padStart(4,"0")}.jpg`,data:new Uint8Array(await blob.arrayBuffer())});
+    }
+    download(fnameBase(d)+"_export.zip",zipBuild(entries));
+    toast("ZIP geëxporteerd — zet om naar Word met json2docx of via Claude");
+  }catch(e){alert("Export mislukt: "+e.message);}
+  busy(false);
+}
+
+/* ---------- offline-cache (service worker) ---------- */
+if("serviceWorker" in navigator){
+  window.addEventListener("load",()=>{
+    navigator.serviceWorker.register("sw.js").catch(e=>console.warn("service worker registratie mislukt",e));
+  });
+}
+
+/* ---------- boot ---------- */
+function render(){renderBar();
+  if(route.v==="home")renderHome();
+  else if(route.v==="dossier")renderDossier();
+  else if(route.v==="room")renderRoom();
+  else if(route.v==="ext")renderExt();
+  else if(route.v==="meters")renderMeters();}
+idbOpen().then(()=>{loadStore();render();})
+  .catch(e=>{document.body.innerHTML="<div class='wrap'><div class='card'><div class='bd'>Deze browser ondersteunt geen lokale opslag (IndexedDB). Open de app in Safari of Chrome.</div></div></div>";});
+
+</script>
+</body>
+</html>
