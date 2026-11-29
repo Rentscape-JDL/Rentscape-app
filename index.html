@@ -319,6 +319,14 @@ function renderDossier(){
   const tot=numberPhotos(d).length;
 
   $("#view").innerHTML=`
+  <div class="card"><div class="hd"><span class="eyebrow">Voorpagina</span><h2>Voorpaginafoto</h2></div>
+  <div class="bd"><div class="hint" style="margin-bottom:10px">Foto van het pand (bv. de voorgevel) voor op het titelblad. Telt niet mee in de nummering van de foto's.</div>
+  <div class="shots">${d.cover?`<div class="shot" style="width:160px;height:120px"><img data-src="${d.cover}" alt="">
+    <button class="x" onclick='coverDel("${d.id}")'>✕</button></div>`:""}
+    <button class="addshot" style="width:${d.cover?"86px":"120px"};height:${d.cover?"120px":"90px"}" onclick='shotAdd("${d.id}","__cover__",true)'><span class="cam">📷</span>${d.cover?"Vervangen":"Foto nemen"}</button>
+    <button class="addshot" style="width:86px;height:${d.cover?"120px":"90px"};background:#fff" onclick='shotAdd("${d.id}","__cover__",false)'><span class="cam">🖼</span>Kiezen</button>
+  </div></div></div>
+
   <div class="card"><div class="hd"><span class="eyebrow">1 · Dossier</span><h2>Gegevens van het pand</h2></div>
   <div class="bd"><div class="grid2">
     ${metaField(d,"meta.adres","Adres","Orlaystraat 235")}
@@ -373,6 +381,7 @@ function renderDossier(){
   $("#actbar").innerHTML=`<div class="actbar">
     <button class="btn g" onclick='exportJSON("${d.id}")'>JSON</button>
     <button class="btn c" onclick='exportZIP("${d.id}")'>⬇︎ Exporteer ZIP (rapport)</button></div>`;
+  hydrateThumbs();
 }
 function stdSet(id,i,val){dossierById(id).standaard[i].text=val;save();}
 function addRoom(id){const d=dossierById(id);const sel=$("#roomPreset").value;
@@ -386,7 +395,7 @@ function moveRoom(id,i,dir){const d=dossierById(id);const j=i+dir;
   if(j<0||j>=d.rooms.length)return;[d.rooms[i],d.rooms[j]]=[d.rooms[j],d.rooms[i]];save();renderDossier();}
 function delDossier(id){const d=dossierById(id);
   if(!confirm(`Dossier "${d.meta.adres||"zonder adres"}" volledig verwijderen (incl. foto's)?`))return;
-  numberPhotos(d).forEach(p=>photoDel(p.id));
+  numberPhotos(d).forEach(p=>photoDel(p.id));if(d.cover)photoDel(d.cover);
   store.dossiers=store.dossiers.filter(x=>x.id!==id);save();go({v:"home"});}
 
 /* ---------- render: elementen (gedeeld door room/ext/meters) ---------- */
@@ -459,7 +468,15 @@ function shotAdd(id,elid,cam){pendingShot={id,elid};(cam?$("#camInput"):$("#galI
 async function handleFiles(files){
   if(!pendingShot||!files.length)return;
   const {id,elid}=pendingShot;pendingShot=null;
-  const d=dossierById(id);const e=findEl(d,elid);
+  const d=dossierById(id);
+  if(elid==="__cover__"){ // voorpaginafoto: 1 foto, telt niet mee in de nummering
+    busy(true,"Voorpaginafoto verwerken…");
+    try{const blob=await compress(files[0]);const pid=uid();await photoPut(pid,blob);
+      const old=d.cover;d.cover=pid;
+      if(old){await photoDel(old);if(thumbCache[old]){URL.revokeObjectURL(thumbCache[old]);delete thumbCache[old];}}
+    }catch(err){toast("Foto overgeslagen: "+err.message);}
+    busy(false);save();render();return;}
+  const e=findEl(d,elid);
   const ctx=elementContext(d,elid);
   const aiOn=store.settings?.enabled&&store.settings?.apiKey&&ctx&&ctx.kind!=="meter";
   busy(true,`Foto's verwerken… (0/${files.length})`);
@@ -474,6 +491,10 @@ async function handleFiles(files){
 }
 $("#camInput").addEventListener("change",ev=>{handleFiles([...ev.target.files]);ev.target.value="";});
 $("#galInput").addEventListener("change",ev=>{handleFiles([...ev.target.files]);ev.target.value="";});
+async function coverDel(id){const d=dossierById(id);if(!d.cover||!confirm("Voorpaginafoto verwijderen?"))return;
+  const pid=d.cover;d.cover=null;await photoDel(pid);
+  if(thumbCache[pid]){URL.revokeObjectURL(thumbCache[pid]);delete thumbCache[pid];}
+  save();render();}
 async function shotDel(id,elid,pid){if(!confirm("Foto verwijderen?"))return;
   const e=findEl(dossierById(id),elid);e.photos=e.photos.filter(x=>x!==pid);
   await photoDel(pid);if(thumbCache[pid]){URL.revokeObjectURL(thumbCache[pid]);delete thumbCache[pid];}
@@ -670,7 +691,7 @@ function exportModel(d){
   const numbered=numberPhotos(d);
   return {
     app:"rentscape-plaatsbeschrijving",version:1,exported:new Date().toISOString(),
-    meta:d.meta,partijen:d.partijen,standaard:d.standaard,
+    meta:d.meta,cover:d.cover?"fotos/voorpagina.jpg":null,partijen:d.partijen,standaard:d.standaard,
     rooms:d.rooms.map(r=>({title:r.title,intro:r.intro.filter(Boolean),
       elements:r.elements.map(e=>({name:e.name,bullets:e.bullets.filter(Boolean),
         photos:e.photos.map(p=>numbered.find(x=>x.id===p).nr)}))})),
@@ -731,6 +752,9 @@ async function exportZIP(id){
   busy(true,"Export voorbereiden…");
   try{
     const entries=[{name:"dossier.json",data:new TextEncoder().encode(JSON.stringify(model,null,1))}];
+    if(d.cover){const cb=await photoGet(d.cover);
+      if(cb)entries.push({name:"fotos/voorpagina.jpg",data:new Uint8Array(await cb.arrayBuffer())});
+      else toast("Voorpaginafoto ontbreekt en werd overgeslagen");}
     let i=0;
     for(const p of numbered){
       i++;$("#busytxt").textContent=`Foto ${i}/${numbered.length} toevoegen…`;
