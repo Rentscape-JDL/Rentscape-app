@@ -258,14 +258,16 @@ function numberPhotos(d){
 function photoNr(d){const m={};for(const p of numberPhotos(d))m[p.id]=p.nr;return m;}
 
 /* ---------- foto compressie ---------- */
+function photoOpts(){const st=store.settings||{};const max=st.photoMax===0?0:(st.photoMax||2400);
+  return {max,q:max===0||max>=2400?.86:.82,cam:st.camMode||"app"};}
 function compress(file){return new Promise((res,rej)=>{
   const img=new Image();const url=URL.createObjectURL(file);
   img.onload=()=>{URL.revokeObjectURL(url);
-    const MAX=1400;let w=img.width,h=img.height;
-    if(Math.max(w,h)>MAX){const k=MAX/Math.max(w,h);w=Math.round(w*k);h=Math.round(h*k);}
+    const po=photoOpts();const MAX=po.max;let w=img.width,h=img.height;
+    if(MAX&&Math.max(w,h)>MAX){const k=MAX/Math.max(w,h);w=Math.round(w*k);h=Math.round(h*k);}
     const c=document.createElement("canvas");c.width=w;c.height=h;
     c.getContext("2d").drawImage(img,0,0,w,h);
-    c.toBlob(b=>b?res(b):rej(new Error("compressie mislukt")),"image/jpeg",.82);};
+    c.toBlob(b=>b?res(b):rej(new Error("compressie mislukt")),"image/jpeg",po.q);};
   img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error("foto onleesbaar"));};
   img.src=url;});}
 
@@ -312,7 +314,7 @@ function renderHome(){
   <details class="help"><summary>Hoe werkt het?</summary><div class="hint">
     1. Maak een dossier en vul de gegevens in.&nbsp; 2. Voeg ruimtes toe en noteer per muur de vaststellingen — trek meteen foto's, de nummering loopt automatisch.&nbsp;
     3. Vul exterieur en meterstanden aan.&nbsp; 4. Tik onderaan op <b>Word-rapport</b>: het rapport wordt meteen op dit toestel gemaakt en u kan het delen of bewaren. (De ZIP blijft beschikbaar als back-up.)<br><br>
-    Alles wordt automatisch op dit toestel bewaard, ook zonder internet. Foto's worden verkleind opgeslagen (max. 1400 px).<br><br>
+    Alles wordt automatisch op dit toestel bewaard, ook zonder internet. Foto's worden verkleind opgeslagen; de kwaliteit stelt u in via ⚙︎ Instellingen.<br><br>
     Via ⚙️ rechtsboven kan u AI-fotobeschrijving inschakelen: na elke foto stelt Claude een korte, feitelijke beschrijving voor die u nog moet goedkeuren — hiervoor is een eigen Anthropic API-sleutel en internetverbinding nodig.</div></details>
   <div class="card"><div class="hd"><h2>Dossiers</h2></div>
   ${rows||`<div class="empty"><div class="big">🏠</div>Nog geen dossiers.<br>Start hieronder uw eerste plaatsbeschrijving.</div>`}</div>`;
@@ -499,7 +501,7 @@ function elDel(id,elid,kind){const d=dossierById(id);
 
 let pendingShot=null;
 function shotAdd(id,elid,cam){
-  if(cam&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){openCamera(id,elid);return;}
+  if(cam&&photoOpts().cam==="app"&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){openCamera(id,elid);return;}
   pendingShot={id,elid};(cam?$("#camInput"):$("#galInput")).click();} // terugval: camera van het toestel / galerij
 
 /* ---------- eigen camerascherm: blijft in de app → geen herlaad-probleem ---------- */
@@ -508,7 +510,8 @@ async function startStream(){
   const v=$("#camVideo");
   if(camState.stream)camState.stream.getTracks().forEach(t=>t.stop());
   camState.stream=await navigator.mediaDevices.getUserMedia({audio:false,
-    video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1440}}});
+    video:{facingMode:{ideal:"environment"},...(()=>{const m=photoOpts().max;
+      return m===0?{width:{ideal:4032},height:{ideal:3024}}:m>1920?{width:{ideal:2560},height:{ideal:1920}}:{width:{ideal:1920},height:{ideal:1440}};})()}});
   v.srcObject=camState.stream;await v.play().catch(()=>{});}
 async function openCamera(id,elid){
   const single=elid==="__cover__";
@@ -527,10 +530,10 @@ async function camShoot(){
   camState.busy=true;
   const fl=$("#camFlash");fl.classList.add("on");setTimeout(()=>fl.classList.remove("on"),60);
   try{
-    const k=Math.min(1,1400/Math.max(v.videoWidth,v.videoHeight));
+    const po=photoOpts();const k=po.max?Math.min(1,po.max/Math.max(v.videoWidth,v.videoHeight)):1;
     const c=document.createElement("canvas");c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);
     c.getContext("2d").drawImage(v,0,0,c.width,c.height);
-    const blob=await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error("compressie mislukt")),"image/jpeg",.82));
+    const blob=await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error("compressie mislukt")),"image/jpeg",po.q));
     const {id,elid}=camState;const d=dossierById(id);const pid=uid();
     await photoPut(pid,blob);
     if(elid==="__cover__"){const old=d.cover;d.cover=pid;
@@ -665,9 +668,22 @@ function aiRetry(id,elid,pid){const d=dossierById(id);const ctx=elementContext(d
 
 /* ---------- instellingen ---------- */
 function renderSettings(){
-  const s=store.settings;
+  const s=store.settings;const po0=photoOpts();
   $("#settingsBody").innerHTML=`
     <h2 style="color:var(--navy);margin-bottom:6px">Instellingen</h2>
+    <div class="eyebrow" style="margin-bottom:10px">Fotokwaliteit</div>
+    <div class="fld"><label>Resolutie van de opgeslagen foto's</label>
+      <select id="photoMax">
+        <option value="1400" ${po0.max===1400?"selected":""}>Standaard — 1400 px (ca. 0,3 MB per foto)</option>
+        <option value="2400" ${po0.max===2400?"selected":""}>Hoog — 2400 px (ca. 0,8 MB per foto)</option>
+        <option value="0" ${po0.max===0?"selected":""}>Maximaal — volledige resolutie (ca. 2–4 MB per foto)</option>
+      </select></div>
+    <div class="fld"><label>Camera</label>
+      <select id="camMode">
+        <option value="app" ${po0.cam==="app"?"selected":""}>In de app — snel, meerdere foto's na elkaar</option>
+        <option value="native" ${po0.cam==="native"?"selected":""}>Camera van het toestel — beste beeldkwaliteit (HDR, autofocus)</option>
+      </select></div>
+    <div class="hint" style="margin-bottom:18px">Een hogere kwaliteit maakt het Word-bestand en de ZIP groter: 100 foto's op "Hoog" is ongeveer 80 MB. Geldt enkel voor nieuwe foto's; bestaande foto's blijven zoals ze zijn.</div>
     <div class="eyebrow" style="margin-bottom:10px">AI-fotobeschrijving</div>
     <div class="hint" style="margin-bottom:14px">Laat elke foto meteen na het nemen kort beschrijven door Claude. U controleert en aanvaardt elke suggestie zelf voor ze als vaststelling in het rapport komt — er wordt nooit automatisch iets overgenomen.</div>
     <div class="fld aitoggle"><input type="checkbox" id="aiEnabled" ${s.enabled?"checked":""}>
@@ -690,7 +706,7 @@ function closeSettings(){$("#settingsOverlay").classList.remove("on");}
 function saveSettings(){
   const enabled=$("#aiEnabled").checked;const apiKey=$("#aiKey").value.trim();const model=$("#aiModel").value;
   if(enabled&&!apiKey){toast("Vul een API-sleutel in om AI-beschrijving te gebruiken");return;}
-  store.settings={enabled,apiKey,model};save();closeSettings();toast("Instellingen bewaard");
+  store.settings={enabled,apiKey,model,photoMax:parseInt($("#photoMax").value,10),camMode:$("#camMode").value};save();closeSettings();toast("Instellingen bewaard");
 }
 
 /* ---------- render: room ---------- */
