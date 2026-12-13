@@ -146,6 +146,7 @@ input[type=file]{display:none}
 <div id="busy" class="progressbar"><div class="spin"></div><div id="busytxt">Bezig…</div></div>
 <input type="file" id="camInput" accept="image/*" capture="environment" multiple>
 <input type="file" id="galInput" accept="image/*" multiple>
+<div id="fileOverlay" class="modalOverlay"><div class="modalCard" id="fileBody"></div></div>
 <div id="settingsOverlay" class="modalOverlay"><div class="modalCard" id="settingsBody"></div></div>
 
 <script>
@@ -286,7 +287,7 @@ function renderHome(){
   v.innerHTML=`
   <details class="help"><summary>Hoe werkt het?</summary><div class="hint">
     1. Maak een dossier en vul de gegevens in.&nbsp; 2. Voeg ruimtes toe en noteer per muur de vaststellingen — trek meteen foto's, de nummering loopt automatisch.&nbsp;
-    3. Vul exterieur en meterstanden aan.&nbsp; 4. Exporteer als ZIP en zet die om naar het Rentscape-Word-rapport (via het conversiescript of door de ZIP aan Claude te bezorgen).<br><br>
+    3. Vul exterieur en meterstanden aan.&nbsp; 4. Tik onderaan op <b>Word-rapport</b>: het rapport wordt meteen op dit toestel gemaakt en u kan het delen of bewaren. (De ZIP blijft beschikbaar als back-up.)<br><br>
     Alles wordt automatisch op dit toestel bewaard, ook zonder internet. Foto's worden verkleind opgeslagen (max. 1400 px).<br><br>
     Via ⚙️ rechtsboven kan u AI-fotobeschrijving inschakelen: na elke foto stelt Claude een korte, feitelijke beschrijving voor die u nog moet goedkeuren — hiervoor is een eigen Anthropic API-sleutel en internetverbinding nodig.</div></details>
   <div class="card"><div class="hd"><h2>Dossiers</h2></div>
@@ -388,7 +389,8 @@ function renderDossier(){
     </div></div></div>`;
   $("#actbar").innerHTML=`<div class="actbar">
     <button class="btn g" onclick='exportJSON("${d.id}")'>JSON</button>
-    <button class="btn c" onclick='exportZIP("${d.id}")'>⬇︎ Exporteer ZIP (rapport)</button></div>`;
+    <button class="btn g" onclick='exportZIP("${d.id}")'>ZIP</button>
+    <button class="btn c" onclick='exportWord("${d.id}")'>📄 Word-rapport</button></div>`;
   hydrateThumbs();
 }
 function stdSet(id,i,val){dossierById(id).standaard[i].text=val;save();}
@@ -723,6 +725,52 @@ function exportJSON(id){const d=dossierById(id);
   download(fnameBase(d)+".json",new Blob([JSON.stringify(exportModel(d),null,1)],{type:"application/json"}));
   markExported(d);toast("JSON geëxporteerd");}
 
+/* ---------- bestand aanbieden: delen of downloaden ---------- */
+let lastFile=null;
+function offerFile(blob,name,type,title){
+  lastFile=new File([blob],name,{type});
+  let canShare=false;try{canShare=!!(navigator.canShare&&navigator.canShare({files:[lastFile]}));}catch(e){}
+  $("#fileBody").innerHTML=`<h3 style="color:var(--navy);margin:0 0 4px">${esc(title)}</h3>
+    <div class="hint">${esc(name)} · ${(blob.size/1048576).toFixed(1)} MB</div>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:16px">
+    ${canShare?`<button class="btn c" onclick="shareLast()">📤 Delen / bewaren in…</button>`:""}
+    <button class="btn ${canShare?"g":"c"}" onclick="downloadLast()">⬇︎ Downloaden</button>
+    <button class="btn g" onclick="closeFile()">Sluiten</button></div>`;
+  $("#fileOverlay").classList.add("on");}
+function closeFile(){$("#fileOverlay").classList.remove("on");}
+async function shareLast(){try{await navigator.share({files:[lastFile],title:lastFile.name});}
+  catch(e){if(e.name!=="AbortError")toast("Delen mislukt — gebruik Downloaden");}}
+function downloadLast(){download(lastFile.name,lastFile);}
+
+/* ---------- Word-rapport rechtstreeks in de app ---------- */
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement("script");s.src=src;
+  s.onload=res;s.onerror=()=>rej(new Error("kon "+src+" niet laden — open de app eenmaal met internet"));document.head.appendChild(s);});}
+async function fetchBytes(url){const r=await fetch(url);if(!r.ok)throw new Error(url+" niet gevonden");return new Uint8Array(await r.arrayBuffer());}
+async function exportWord(id){
+  const d=dossierById(id);
+  const pend=countPendingAI(d);
+  if(pend>0&&!confirm(`Er ${pend===1?"staat":"staan"} nog ${pend} AI-beschrijving${pend===1?"":"en"} klaar om te controleren. Niet-overgenomen suggesties komen niet in het rapport. Toch doorgaan?`))return;
+  busy(true,"Word-rapport voorbereiden…");
+  try{
+    if(!window.docx)await loadScript("lib/docx.iife.js");
+    if(!window.RentscapeRapport)await loadScript("rapport-core.js");
+    const model=exportModel(d);const numbered=numberPhotos(d);
+    const A={logoFull:await fetchBytes("logo_full.png"),logoBadge:await fetchBytes("logo_badge.png"),photos:{},cover:null};
+    const readPhoto=async pid=>{const b=await photoGet(pid);if(!b)return null;
+      const data=new Uint8Array(await b.arrayBuffer());const s=RentscapeRapport.jpegSize(data)||{};return {data,w:s.w,h:s.h};};
+    let i=0;
+    for(const p of numbered){i++;$("#busytxt").textContent=`Foto ${i}/${numbered.length} verwerken…`;
+      const ph=await readPhoto(p.id);if(ph)A.photos[p.nr]=ph;else toast(`Foto ${p.nr} ontbreekt en werd overgeslagen`);}
+    if(d.cover)A.cover=await readPhoto(d.cover);
+    $("#busytxt").textContent="Document opbouwen…";
+    const doc=RentscapeRapport.buildDocument(window.docx,model,A);
+    const blob=await window.docx.Packer.toBlob(doc);
+    markExported(d);busy(false);
+    offerFile(blob,"Plaatsbeschrijving_"+fnameBase(d)+".docx",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document","Word-rapport klaar");
+  }catch(e){busy(false);alert("Word-rapport maken mislukt: "+e.message);}
+}
+
 /* store-only ZIP writer (geen compressie — jpeg is al gecomprimeerd) */
 const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;
   for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
@@ -770,8 +818,9 @@ async function exportZIP(id){
       if(!blob){toast(`Foto ${p.nr} ontbreekt en werd overgeslagen`);continue;}
       entries.push({name:`fotos/${String(p.nr).padStart(4,"0")}.jpg`,data:new Uint8Array(await blob.arrayBuffer())});
     }
-    download(fnameBase(d)+"_export.zip",zipBuild(entries));
-    markExported(d);toast("ZIP geëxporteerd — zet om naar Word met json2docx of via Claude");
+    const zipBlob=zipBuild(entries);
+    markExported(d);busy(false);
+    offerFile(zipBlob,fnameBase(d)+"_export.zip","application/zip","ZIP-export klaar");
   }catch(e){alert("Export mislukt: "+e.message);}
   busy(false);
 }

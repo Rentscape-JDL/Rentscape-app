@@ -4,8 +4,9 @@
 //            ZONDER bereik of bij zwak signaal → de bewaarde kopie.
 // Er wordt hier bewust NIETS naar externe servers gestuurd — dit cachet enkel
 // de bestanden van de app zelf, lokaal op het toestel.
-const CACHE_NAME = "rentscape-pb-v4";
-const APP_SHELL = ["./", "./index.html", "./manifest.json", "./icon.png"];
+const CACHE_NAME = "rentscape-pb-v5";
+const APP_SHELL = ["./", "./index.html", "./manifest.json", "./icon.png",
+  "./rapport-core.js", "./lib/docx.iife.js", "./logo_full.png", "./logo_badge.png"];
 const TIMEOUT_MS = 3000;
 
 self.addEventListener("install", (event) => {
