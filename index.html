@@ -188,7 +188,7 @@ function loadStore(){try{const raw=localStorage.getItem("rentscape-pb");if(raw)s
   if(!store.settings)store.settings={enabled:false,apiKey:"",model:"claude-haiku-4-5-20251001"};
 }
 let saveT=null;
-function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem("rentscape-pb",JSON.stringify(store));flashSaved();}catch(e){toast("Opslaan mislukt: geheugen vol?");}},350);}
+function save(skipMark){if(!skipMark&&route&&route.d){const dd=dossierById(route.d);if(dd)dd.modified=Date.now();}clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem("rentscape-pb",JSON.stringify(store));flashSaved();}catch(e){toast("Opslaan mislukt: geheugen vol?");}},350);}
 function flashSaved(){const el=$("#savedflag");if(el){el.textContent="✓ bewaard";setTimeout(()=>{if(el)el.textContent="";},1600);}}
 
 /* ---------- model ---------- */
@@ -216,6 +216,12 @@ function newDossier(){return{
           {id:uid(),label:"Water — meterstand",value:"",photos:[],aiCaptions:{}}],
 };}
 const dossierById=id=>store.dossiers.find(d=>d.id===id);
+function markExported(d){d.lastExport=Date.now();d.modified=d.lastExport;save(true);}
+function fmtDT(t){const x=new Date(t);return x.toLocaleDateString("nl-BE")+" "+x.toLocaleTimeString("nl-BE",{hour:"2-digit",minute:"2-digit"});}
+function exportStatus(d){ // {ok:boolean, txt:string}
+  if(!d.lastExport)return {ok:false,txt:"Nog niet geëxporteerd — maak een back-up (ZIP)"};
+  if((d.modified||0)>d.lastExport)return {ok:false,txt:"Gewijzigd sinds laatste export ("+fmtDT(d.lastExport)+")"};
+  return {ok:true,txt:"Geëxporteerd op "+fmtDT(d.lastExport)};}
 
 /* doorlopende fotonummering in documentvolgorde */
 function numberPhotos(d){
@@ -273,7 +279,8 @@ function renderHome(){
     const nf=numberPhotos(d).length;
     return `<div class="rowitem" onclick='go({v:"dossier",d:"${d.id}"})'>
       <div class="t"><div class="nm">${esc(d.meta.adres||"(zonder adres)")}, ${esc(d.meta.gemeente||"")}</div>
-      <div class="meta">${esc(d.meta.soort)} · ${esc(d.meta.datumBezoek||"")} · ${d.rooms.length} ruimtes</div></div>
+      <div class="meta">${esc(d.meta.soort)} · ${esc(d.meta.datumBezoek||"")} · ${d.rooms.length} ruimtes</div>
+      <div class="meta" style="color:${exportStatus(d).ok?"#4a7c59":"#B3541E"};font-weight:600">${exportStatus(d).ok?"✓":"⚠"} ${esc(exportStatus(d).txt)}</div></div>
       <span class="badge">${nf} foto's</span><span class="chev">›</span></div>`;
   }).join("");
   v.innerHTML=`
@@ -375,7 +382,8 @@ function renderDossier(){
 
   <div class="card"><div class="bd">
     <div class="rowbtns" style="justify-content:space-between;align-items:center">
-      <div><b style="color:var(--navy)">${tot} foto's</b> <span class="hint">in dit dossier</span></div>
+      <div><b style="color:var(--navy)">${tot} foto's</b> <span class="hint">in dit dossier</span><br>
+        <span class="hint" style="color:${exportStatus(d).ok?"#4a7c59":"#B3541E"};font-weight:600">${exportStatus(d).ok?"✓":"⚠"} ${esc(exportStatus(d).txt)}</span></div>
       <button class="btn g sm danger" onclick='delDossier("${d.id}")'>Dossier verwijderen</button>
     </div></div></div>`;
   $("#actbar").innerHTML=`<div class="actbar">
@@ -713,7 +721,7 @@ function exportJSON(id){const d=dossierById(id);
   const pend=countPendingAI(d);
   if(pend>0&&!confirm(`Er ${pend===1?"staat":"staan"} nog ${pend} AI-beschrijving${pend===1?"":"en"} klaar om te controleren. Niet-overgenomen suggesties komen niet in het rapport. Toch exporteren?`))return;
   download(fnameBase(d)+".json",new Blob([JSON.stringify(exportModel(d),null,1)],{type:"application/json"}));
-  toast("JSON geëxporteerd");}
+  markExported(d);toast("JSON geëxporteerd");}
 
 /* store-only ZIP writer (geen compressie — jpeg is al gecomprimeerd) */
 const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;
@@ -763,7 +771,7 @@ async function exportZIP(id){
       entries.push({name:`fotos/${String(p.nr).padStart(4,"0")}.jpg`,data:new Uint8Array(await blob.arrayBuffer())});
     }
     download(fnameBase(d)+"_export.zip",zipBuild(entries));
-    toast("ZIP geëxporteerd — zet om naar Word met json2docx of via Claude");
+    markExported(d);toast("ZIP geëxporteerd — zet om naar Word met json2docx of via Claude");
   }catch(e){alert("Export mislukt: "+e.message);}
   busy(false);
 }
@@ -771,6 +779,8 @@ async function exportZIP(id){
 /* ---------- offline-cache (service worker) ---------- */
 if("serviceWorker" in navigator){
   window.addEventListener("load",()=>{
+    const hadCtl=!!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener("controllerchange",()=>{if(hadCtl){toast("Nieuwe versie geladen — laad de pagina eenmaal opnieuw");}});
     navigator.serviceWorker.register("sw.js").catch(e=>console.warn("service worker registratie mislukt",e));
   });
 }
@@ -782,6 +792,7 @@ function render(){renderBar();
   else if(route.v==="room")renderRoom();
   else if(route.v==="ext")renderExt();
   else if(route.v==="meters")renderMeters();}
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){} // vraag de browser de dossiers niet automatisch te wissen
 idbOpen().then(()=>{loadStore();render();})
   .catch(e=>{document.body.innerHTML="<div class='wrap'><div class='card'><div class='bd'>Deze browser ondersteunt geen lokale opslag (IndexedDB). Open de app in Safari of Chrome.</div></div></div>";});
 

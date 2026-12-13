@@ -1,15 +1,18 @@
 // Rentscape Plaatsbeschrijving — service worker
-// Doel: de app (index.html + eigen bestanden) offline beschikbaar maken na de
-// eerste keer laden, zodat een volgend bezoek ook zonder bereik/wifi werkt.
-// Er wordt hier bewust NIETS aan externe servers gevraagd of naartoe gestuurd —
-// dit cachet enkel de bestanden van de app zelf, lokaal op het toestel.
-const CACHE_NAME = "rentscape-pb-v3";
+// Doel: de app offline beschikbaar maken na de eerste keer laden.
+// Strategie: MET bereik → altijd de nieuwste versie (max. 3 s wachten),
+//            ZONDER bereik of bij zwak signaal → de bewaarde kopie.
+// Er wordt hier bewust NIETS naar externe servers gestuurd — dit cachet enkel
+// de bestanden van de app zelf, lokaal op het toestel.
+const CACHE_NAME = "rentscape-pb-v4";
 const APP_SHELL = ["./", "./index.html", "./manifest.json", "./icon.png"];
+const TIMEOUT_MS = 3000;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
+      // één voor één en met "allSettled": een ontbrekend bestand blokkeert de installatie niet meer
+      .then((cache) => Promise.allSettled(APP_SHELL.map((u) => cache.add(u))))
       .then(() => self.skipWaiting())
   );
 });
@@ -22,20 +25,26 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// Cache-first: probeer eerst de lokale kopie (werkt offline), val terug op het
-// netwerk als iets nog niet gecachet is, en cachet dat resultaat dan meteen ook.
+function fetchWithTimeout(req, ms) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), ms);
+  return fetch(req, { signal: ctl.signal, cache: "no-cache" }).finally(() => clearTimeout(t));
+}
+
 self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") return;
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
+  const req = event.request;
+  if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    try {
+      const resp = await fetchWithTimeout(req, TIMEOUT_MS);
+      if (resp && resp.ok) cache.put(req, resp.clone());
+      return resp;
+    } catch (e) {
+      const cached = await cache.match(req, { ignoreSearch: true });
       if (cached) return cached;
-      return fetch(event.request)
-        .then((resp) => {
-          const copy = resp.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-          return resp;
-        })
-        .catch(() => cached);
-    })
-  );
+      if (req.mode === "navigate") { const idx = await cache.match("./index.html"); if (idx) return idx; }
+      return new Response("Offline", { status: 503, statusText: "Offline" });
+    }
+  })());
 });
