@@ -129,6 +129,20 @@ input[type=file]{display:none}
 .chip.ok{background:#E3F0E8;color:var(--ok);border-color:#BFE0CC}
 .spinnerdot{width:12px;height:12px;border:2px solid rgba(185,133,114,.35);border-top-color:var(--copper);
   border-radius:50%;animation:sp .8s linear infinite;flex:0 0 auto}
+.camOv{position:fixed;inset:0;background:#000;z-index:120;display:none;flex-direction:column}
+.camOv.on{display:flex}
+.camOv video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.camTop{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;color:#fff;font-weight:600;
+  font-size:15px;background:linear-gradient(rgba(0,0,0,.6),transparent);z-index:2;text-align:center}
+.camBar{position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:14px 18px calc(env(safe-area-inset-bottom) + 16px);background:linear-gradient(transparent,rgba(0,0,0,.65))}
+.camThumbs{display:flex;gap:6px;flex:1;min-width:0;overflow:hidden}
+.camThumbs img{width:48px;height:48px;object-fit:cover;border-radius:6px;border:2px solid #fff;flex:none}
+.camShutter{width:76px;height:76px;border-radius:50%;border:5px solid #fff;background:rgba(255,255,255,.25);flex:none;padding:0}
+.camShutter:active{background:#fff}
+.camDone{flex:1;max-width:130px;height:48px;border-radius:12px;background:var(--copper);color:#fff;font-weight:700;font-size:16px;border:0}
+.camFlash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:1;transition:opacity .25s}
+.camFlash.on{opacity:.7;transition:none}
 .modalOverlay{position:fixed;inset:0;background:rgba(42,62,85,.55);z-index:80;display:none;
   align-items:flex-start;justify-content:center;padding:48px 16px;overflow:auto}
 .modalOverlay.on{display:flex}
@@ -146,6 +160,12 @@ input[type=file]{display:none}
 <div id="busy" class="progressbar"><div class="spin"></div><div id="busytxt">Bezig…</div></div>
 <input type="file" id="camInput" accept="image/*" capture="environment" multiple>
 <input type="file" id="galInput" accept="image/*" multiple>
+<div id="camOverlay" class="camOv"><video id="camVideo" playsinline autoplay muted></video>
+  <div class="camTop"><span id="camInfo"></span></div>
+  <div id="camFlash" class="camFlash"></div>
+  <div class="camBar"><div id="camThumbs" class="camThumbs"></div>
+    <button id="camShutter" class="camShutter" aria-label="Foto nemen"></button>
+    <button id="camDone" class="camDone">Klaar</button></div></div>
 <div id="fileOverlay" class="modalOverlay"><div class="modalCard" id="fileBody"></div></div>
 <div id="settingsOverlay" class="modalOverlay"><div class="modalCard" id="settingsBody"></div></div>
 
@@ -251,7 +271,11 @@ function compress(file){return new Promise((res,rej)=>{
 
 /* ---------- routing ---------- */
 let route={v:"home"};
-function go(r){route=r;render();window.scrollTo(0,0);}
+function go(r){route=r;try{localStorage.setItem("rentscape-route",JSON.stringify(r));}catch(e){}render();window.scrollTo(0,0);}
+function restoreRoute(){ // na een herlaad (bv. door geheugentekort) terug naar dezelfde plek
+  try{const r=JSON.parse(localStorage.getItem("rentscape-route")||"null");
+    if(!r||r.v==="home")return;const d=store.dossiers.find(x=>x.id===r.d);if(!d)return;
+    if(r.v==="room"&&!d.rooms.find(x=>x.id===r.r))return;route=r;}catch(e){}}
 
 /* ---------- render: top bar ---------- */
 function renderBar(){
@@ -474,7 +498,65 @@ function elDel(id,elid,kind){const d=dossierById(id);
   save();render();}
 
 let pendingShot=null;
-function shotAdd(id,elid,cam){pendingShot={id,elid};(cam?$("#camInput"):$("#galInput")).click();}
+function shotAdd(id,elid,cam){
+  if(cam&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){openCamera(id,elid);return;}
+  pendingShot={id,elid};(cam?$("#camInput"):$("#galInput")).click();} // terugval: camera van het toestel / galerij
+
+/* ---------- eigen camerascherm: blijft in de app → geen herlaad-probleem ---------- */
+let camState=null; // {id,elid,single,stream,newIds,busy}
+async function startStream(){
+  const v=$("#camVideo");
+  if(camState.stream)camState.stream.getTracks().forEach(t=>t.stop());
+  camState.stream=await navigator.mediaDevices.getUserMedia({audio:false,
+    video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1440}}});
+  v.srcObject=camState.stream;await v.play().catch(()=>{});}
+async function openCamera(id,elid){
+  const single=elid==="__cover__";
+  camState={id,elid,single,stream:null,newIds:[],busy:false};
+  $("#camThumbs").innerHTML="";$("#camInfo").textContent=single?"Voorpaginafoto":camTitle(id,elid);
+  try{await startStream();}
+  catch(e){camState=null;
+    toast("Camera niet beschikbaar ("+(e.name||"fout")+") — de camera van het toestel wordt gebruikt");
+    pendingShot={id,elid};$("#camInput").click();return;}
+  $("#camOverlay").classList.add("on");}
+function camTitle(id,elid){const d=dossierById(id);const c=elementContext(d,elid);const e=findEl(d,elid);
+  return (c&&c.roomTitle?c.roomTitle+" – ":"")+(e?e.name:"");}
+async function camShoot(){
+  if(!camState||camState.busy)return;
+  const v=$("#camVideo");if(!v.videoWidth)return;
+  camState.busy=true;
+  const fl=$("#camFlash");fl.classList.add("on");setTimeout(()=>fl.classList.remove("on"),60);
+  try{
+    const k=Math.min(1,1400/Math.max(v.videoWidth,v.videoHeight));
+    const c=document.createElement("canvas");c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);
+    c.getContext("2d").drawImage(v,0,0,c.width,c.height);
+    const blob=await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error("compressie mislukt")),"image/jpeg",.82));
+    const {id,elid}=camState;const d=dossierById(id);const pid=uid();
+    await photoPut(pid,blob);
+    if(elid==="__cover__"){const old=d.cover;d.cover=pid;
+      if(old){await photoDel(old);if(thumbCache[old]){URL.revokeObjectURL(thumbCache[old]);delete thumbCache[old];}}}
+    else{findEl(d,elid).photos.push(pid);}
+    camState.newIds.push(pid);save(); // meteen bewaard, ook als de pagina daarna zou herladen
+    const im=new Image();im.src=URL.createObjectURL(blob);$("#camThumbs").appendChild(im);
+    while($("#camThumbs").children.length>5)$("#camThumbs").firstChild.remove();
+    $("#camInfo").textContent=(camState.single?"Voorpaginafoto":camTitle(id,elid))+" · "+camState.newIds.length+" foto"+(camState.newIds.length===1?"":"'s");
+    if(camState.single){camClose();return;}
+  }catch(err){toast("Foto mislukt: "+err.message);}
+  if(camState)camState.busy=false;}
+function camClose(){
+  if(!camState)return;const st=camState;camState=null;
+  if(st.stream)st.stream.getTracks().forEach(t=>t.stop());
+  $("#camVideo").srcObject=null;$("#camOverlay").classList.remove("on");
+  $("#camThumbs").querySelectorAll("img").forEach(i=>URL.revokeObjectURL(i.src));
+  render();
+  if(!st.single&&st.newIds.length){const d=dossierById(st.id);const ctx=elementContext(d,st.elid);
+    const aiOn=store.settings?.enabled&&store.settings?.apiKey&&ctx&&ctx.kind!=="meter";
+    if(aiOn)for(const pid of st.newIds)describePhotoAI(st.id,st.elid,pid,ctx);}}
+$("#camShutter").addEventListener("click",camShoot);
+$("#camDone").addEventListener("click",camClose);
+document.addEventListener("visibilitychange",()=>{ // na terugkeer uit een andere app de camera herstarten
+  if(!document.hidden&&camState){const t=camState.stream&&camState.stream.getVideoTracks()[0];
+    if(!t||t.readyState!=="live")startStream().catch(()=>{});}});
 async function handleFiles(files){
   if(!pendingShot||!files.length)return;
   const {id,elid}=pendingShot;pendingShot=null;
@@ -842,7 +924,7 @@ function render(){renderBar();
   else if(route.v==="ext")renderExt();
   else if(route.v==="meters")renderMeters();}
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){} // vraag de browser de dossiers niet automatisch te wissen
-idbOpen().then(()=>{loadStore();render();})
+idbOpen().then(()=>{loadStore();restoreRoute();render();})
   .catch(e=>{document.body.innerHTML="<div class='wrap'><div class='card'><div class='bd'>Deze browser ondersteunt geen lokale opslag (IndexedDB). Open de app in Safari of Chrome.</div></div></div>";});
 
 </script>
